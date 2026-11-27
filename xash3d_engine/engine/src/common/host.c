@@ -51,6 +51,7 @@ GNU General Public License for more details.
 #include "common/engine_builddefs.h"
 #include "common/buildnum.h"
 #include "common/engine_mempool.h"
+#include "common/botprofiles.h"
 
 pfnChangeGame pChangeGame = NULL;
 host_parm_t host;  // host parms
@@ -1370,7 +1371,9 @@ int EXPORT Host_Main(int argc, char** argv, const char* progname, int bChangeGam
 		Cmd_AddRestrictedCommand("exit", Cmd_Sys_Quit, "quit the game");
 	}
 	else
+	{
 		Cmd_AddRestrictedCommand("minimize", Host_Minimize_f, "minimize main window to tray");
+	}
 
 	HPAK_CheckIntegrity(CUSTOM_RES_PATH);
 
@@ -1380,29 +1383,37 @@ int EXPORT Host_Main(int argc, char** argv, const char* progname, int bChangeGam
 	switch ( host.type )
 	{
 		case HOST_NORMAL:
+		{
 #ifdef _WIN32
 			Wcon_ShowConsole(false);  // hide console
 #endif
 			// execute startup config and cmdline
 			Cbuf_AddTextf("exec %s.rc\n", SI.rcName);
 			Cbuf_Execute();
+
 			if ( !host.config_executed )
 			{
 				Cbuf_AddText("exec config.cfg\n");
 				Cbuf_Execute();
 			}
+
 			// exec all files from userconfig.d
 			Host_Userconfigd_f();
 			break;
+		}
+
 		case HOST_DEDICATED:
+		{
 			// allways parse commandline in dedicated-mode
 			host.stuffcmds_pending = true;
 			break;
+		}
 	}
 
 	host.change_game = false;  // done
 	Cmd_RemoveCommand("setgl");
 	Cbuf_ExecStuffCmds();  // execute stuffcmds (commandline)
+	BotProfiles_ParseList("scripts/bot_profiles.scr");
 	SCR_CheckStartupVids();  // must be last
 
 #if !XASH_DEDICATED()
@@ -1450,23 +1461,34 @@ Host_Shutdown
 void EXPORT Host_Shutdown(void)
 {
 	if ( host.shutdown_issued )
+	{
 		return;
+	}
+
 	host.shutdown_issued = true;
 
 	if ( host.status != HOST_ERR_FATAL )
+	{
 		host.status = HOST_SHUTDOWN;  // prepare host to normal shutdown
+	}
+
 	if ( !host.change_game )
+	{
 		Q_strncpy(host.finalmsg, "Server shutdown", sizeof(host.finalmsg));
+	}
 
 #if !XASH_DEDICATED()
 	if ( host.type == HOST_NORMAL )
+	{
 		Host_WriteConfig();
+	}
 #endif
 
 	SV_Shutdown("Server shutdown\n");
 	SV_ShutdownFilter();
 	CL_Shutdown();
 
+	BotProfiles_Clear();
 	Mod_Shutdown();
 	NET_Shutdown();
 	HTTP_Shutdown();

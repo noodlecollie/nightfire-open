@@ -55,7 +55,7 @@ static char* StrDup(const char* str)
 	return out;
 }
 
-static void IncrementDataPointers(char* cursor, char** data, int* length)
+static void IncrementDataPointers(const char* cursor, const char** data, int* length)
 {
 	if ( cursor )
 	{
@@ -71,14 +71,15 @@ static void IncrementDataPointers(char* cursor, char** data, int* length)
 	}
 }
 
-static qboolean ParseSingleLine(char** data, int* length)
+static qboolean ParseSingleLine(const char** data, int* length)
 {
-	char* cursor = *data;
+	const char* cursor = *data;
 	int tokenLength = 0;
 
 	char profileName[64];
 
-	cursor = COM_ParseFileSafe(cursor, profileName, sizeof(profileName), PFILE_HANDLENEWLINE, &tokenLength, NULL);
+	cursor = (const char*)
+		COM_ParseFileSafe((char*)cursor, profileName, sizeof(profileName), PFILE_HANDLENEWLINE, &tokenLength, NULL);
 
 	if ( !cursor || tokenLength < 1 || profileName[0] == '\n' )
 	{
@@ -88,7 +89,7 @@ static qboolean ParseSingleLine(char** data, int* length)
 	}
 
 	char skin[64];
-	cursor = COM_ParseFileSafe(cursor, skin, sizeof(skin), PFILE_HANDLENEWLINE, &tokenLength, NULL);
+	cursor = (const char*)COM_ParseFileSafe((char*)cursor, skin, sizeof(skin), PFILE_HANDLENEWLINE, &tokenLength, NULL);
 
 	if ( !cursor || tokenLength < 1 || skin[0] == '\n' )
 	{
@@ -97,7 +98,8 @@ static qboolean ParseSingleLine(char** data, int* length)
 	}
 
 	char playerName[64];
-	cursor = COM_ParseFileSafe(cursor, playerName, sizeof(playerName), PFILE_HANDLENEWLINE, &tokenLength, NULL);
+	cursor = (const char*)
+		COM_ParseFileSafe((char*)cursor, playerName, sizeof(playerName), PFILE_HANDLENEWLINE, &tokenLength, NULL);
 
 	if ( tokenLength < 1 || playerName[0] == '\n' )
 	{
@@ -109,7 +111,8 @@ static qboolean ParseSingleLine(char** data, int* length)
 	if ( cursor )
 	{
 		char endOfLine[2];
-		cursor = COM_ParseFileSafe(cursor, endOfLine, sizeof(endOfLine), PFILE_HANDLENEWLINE, &tokenLength, NULL);
+		cursor = (const char*)
+			COM_ParseFileSafe((char*)cursor, endOfLine, sizeof(endOfLine), PFILE_HANDLENEWLINE, &tokenLength, NULL);
 
 		if ( cursor && (tokenLength < 1 || endOfLine[0] != '\n') )
 		{
@@ -128,7 +131,7 @@ static qboolean ParseSingleLine(char** data, int* length)
 
 		Con_DPrintf(
 			"Created bot profile %zu: %s is named \"%s\" (%s)\n",
-			g_NumBotProfiles,
+			g_NumBotProfiles - 1,
 			profile->profileName,
 			profile->playerName,
 			profile->skin
@@ -145,6 +148,11 @@ static qboolean ParseSingleLine(char** data, int* length)
 
 static qboolean ParseFromFileData(const char* fileData, int fileLength)
 {
+	if ( g_BotProfiles )
+	{
+		Mem_Free(g_BotProfiles);
+	}
+
 	g_BotProfiles = (BotProfile*)Mem_Malloc(g_BotMemPool, MAX_PROFILES * sizeof(BotProfile));
 	g_NumBotProfiles = 0;
 
@@ -212,7 +220,7 @@ qboolean BotProfiles_ParseList(const char* listPath)
 
 	const qboolean success = ParseFromFileData((const char*)fileData, fileLength);
 
-	Mem_Free(fileData);
+	COM_FreeFile(fileData);
 	return success;
 }
 
@@ -236,6 +244,36 @@ void BotProfiles_Clear(void)
 size_t BotProfiles_Count(void)
 {
 	return g_NumBotProfiles;
+}
+
+const char* BotProfiles_GetProfileName(size_t profileIndex)
+{
+	if ( !g_BotProfiles || profileIndex >= g_NumBotProfiles )
+	{
+		return NULL;
+	}
+
+	return g_BotProfiles[profileIndex].profileName;
+}
+
+const char* BotProfiles_GetSkin(size_t profileIndex)
+{
+	if ( !g_BotProfiles || profileIndex >= g_NumBotProfiles )
+	{
+		return NULL;
+	}
+
+	return g_BotProfiles[profileIndex].skin;
+}
+
+const char* BotProfiles_GetPlayerName(size_t profileIndex)
+{
+	if ( !g_BotProfiles || profileIndex >= g_NumBotProfiles )
+	{
+		return NULL;
+	}
+
+	return g_BotProfiles[profileIndex].playerName;
 }
 
 #if XASH_ENGINE_TESTS()
