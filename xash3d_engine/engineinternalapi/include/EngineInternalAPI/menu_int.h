@@ -210,10 +210,10 @@ typedef struct ui_enginefuncs_s
 	int (*COM_RemoveFile)(const char* filepath);
 	qboolean (*NET_MasterServersDisabled)(void);
 
-	int (*BotProfiles_Count)(void);
-	const char* (*BotProfiles_GetProfileName)(int index);
-	const char* (*BotProfiles_GetSkin)(int index);
-	const char* (*BotProfiles_GetPlayerName)(int index);
+	size_t (*BotProfiles_Count)(void);
+	const char* (*BotProfiles_GetProfileName)(size_t index);
+	const char* (*BotProfiles_GetSkin)(size_t index);
+	const char* (*BotProfiles_GetPlayerName)(size_t index);
 } ui_enginefuncs_t;
 
 typedef struct

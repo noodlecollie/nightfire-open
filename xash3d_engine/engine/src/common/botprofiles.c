@@ -71,6 +71,24 @@ static void IncrementDataPointers(const char* cursor, const char** data, int* le
 	}
 }
 
+static int SortFunc(const void* a, const void* b)
+{
+	BotProfile* profileA = (BotProfile*)a;
+	BotProfile* profileB = (BotProfile*)b;
+
+	return strcmp(profileA->playerName, profileB->playerName);
+}
+
+static void SortAllItems()
+{
+	if ( !g_BotProfiles || g_NumBotProfiles < 1 )
+	{
+		return;
+	}
+
+	qsort(g_BotProfiles, g_NumBotProfiles, sizeof(BotProfile), SortFunc);
+}
+
 static qboolean ParseSingleLine(const char** data, int* length)
 {
 	const char* cursor = *data;
@@ -172,6 +190,8 @@ static qboolean ParseFromFileData(const char* fileData, int fileLength)
 
 			// Trim unused elements off the list.
 			g_BotProfiles = Mem_Realloc(g_BotMemPool, g_BotProfiles, g_NumBotProfiles * sizeof(BotProfile));
+
+			SortAllItems();
 		}
 		else
 		{
@@ -341,9 +361,11 @@ static void Test_CheckEmptyFiles(void)
 
 static void Test_CheckValidFile(void)
 {
+	// These lines should be sorted into the opposite order,
+	// because J comes before P.
 	static const char* const CONTENTS =
-		"bot_one models/player/mp_jaws.mdl Jaws\n"
-		"bot_two models/player/mp_pussy_galore.mdl \"Pussy Galore\"\n";
+		"bot_one models/player/mp_pussy_galore.mdl \"Pussy Galore\"\n"
+		"bot_two models/player/mp_jaws.mdl Jaws\n";
 
 	ASSERT_NOT_INITIALISED()
 	INITIALISE()
@@ -355,11 +377,11 @@ static void Test_CheckValidFile(void)
 	TASSERT(g_BotProfiles);
 	TASSERT_EQi((int)g_NumBotProfiles, 2);
 
-	TASSERT_STR(g_BotProfiles[0].profileName, "bot_one");
+	TASSERT_STR(g_BotProfiles[0].profileName, "bot_two");
 	TASSERT_STR(g_BotProfiles[0].skin, "models/player/mp_jaws.mdl");
 	TASSERT_STR(g_BotProfiles[0].playerName, "Jaws");
 
-	TASSERT_STR(g_BotProfiles[1].profileName, "bot_two");
+	TASSERT_STR(g_BotProfiles[1].profileName, "bot_one");
 	TASSERT_STR(g_BotProfiles[1].skin, "models/player/mp_pussy_galore.mdl");
 	TASSERT_STR(g_BotProfiles[1].playerName, "Pussy Galore");
 
@@ -369,9 +391,11 @@ static void Test_CheckValidFile(void)
 
 static void Test_CheckValidFileWithoutTrailingNewline(void)
 {
+	// These lines should be sorted into the opposite order,
+	// because J comes before P.
 	static const char* const CONTENTS =
-		"bot_one models/player/mp_jaws.mdl Jaws\n"
-		"bot_two models/player/mp_pussy_galore.mdl \"Pussy Galore\"";
+		"bot_one models/player/mp_pussy_galore.mdl \"Pussy Galore\"\n"
+		"bot_two models/player/mp_jaws.mdl Jaws";
 
 	ASSERT_NOT_INITIALISED()
 	INITIALISE()
@@ -383,11 +407,11 @@ static void Test_CheckValidFileWithoutTrailingNewline(void)
 	TASSERT(g_BotProfiles);
 	TASSERT_EQi((int)g_NumBotProfiles, 2);
 
-	TASSERT(Q_strcmp(g_BotProfiles[0].profileName, "bot_one") == 0)
+	TASSERT(Q_strcmp(g_BotProfiles[0].profileName, "bot_two") == 0)
 	TASSERT(Q_strcmp(g_BotProfiles[0].skin, "models/player/mp_jaws.mdl") == 0)
 	TASSERT(Q_strcmp(g_BotProfiles[0].playerName, "Jaws") == 0)
 
-	TASSERT(Q_strcmp(g_BotProfiles[1].profileName, "bot_two") == 0)
+	TASSERT(Q_strcmp(g_BotProfiles[1].profileName, "bot_one") == 0)
 	TASSERT(Q_strcmp(g_BotProfiles[1].skin, "models/player/mp_pussy_galore.mdl") == 0)
 	TASSERT(Q_strcmp(g_BotProfiles[1].playerName, "Pussy Galore") == 0)
 
@@ -397,9 +421,11 @@ static void Test_CheckValidFileWithoutTrailingNewline(void)
 
 static void Test_CheckValidFileWithMultipleTrailingNewlines(void)
 {
+	// These lines should be sorted into the opposite order,
+	// because J comes before P.
 	static const char* const CONTENTS =
-		"bot_one models/player/mp_jaws.mdl Jaws\n"
-		"bot_two models/player/mp_pussy_galore.mdl \"Pussy Galore\"\n\n\n\n";
+		"bot_one models/player/mp_pussy_galore.mdl \"Pussy Galore\"\n"
+		"bot_two models/player/mp_jaws.mdl Jaws\n\n\n\n";
 
 	ASSERT_NOT_INITIALISED()
 	INITIALISE()
@@ -411,11 +437,11 @@ static void Test_CheckValidFileWithMultipleTrailingNewlines(void)
 	TASSERT(g_BotProfiles);
 	TASSERT_EQi((int)g_NumBotProfiles, 2);
 
-	TASSERT(Q_strcmp(g_BotProfiles[0].profileName, "bot_one") == 0)
+	TASSERT(Q_strcmp(g_BotProfiles[0].profileName, "bot_two") == 0)
 	TASSERT(Q_strcmp(g_BotProfiles[0].skin, "models/player/mp_jaws.mdl") == 0)
 	TASSERT(Q_strcmp(g_BotProfiles[0].playerName, "Jaws") == 0)
 
-	TASSERT(Q_strcmp(g_BotProfiles[1].profileName, "bot_two") == 0)
+	TASSERT(Q_strcmp(g_BotProfiles[1].profileName, "bot_one") == 0)
 	TASSERT(Q_strcmp(g_BotProfiles[1].skin, "models/player/mp_pussy_galore.mdl") == 0)
 	TASSERT(Q_strcmp(g_BotProfiles[1].playerName, "Pussy Galore") == 0)
 

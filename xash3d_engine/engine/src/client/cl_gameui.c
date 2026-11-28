@@ -1379,26 +1379,6 @@ static int pfnDelete(const char* path)
 	return FS_Delete(path);
 }
 
-static int pfnBotProfiles_Count(void)
-{
-	return (int)BotProfiles_Count();
-}
-
-static const char* pfnBotProfiles_GetProfileName(int index)
-{
-	return BotProfiles_GetProfileName((size_t)index);
-}
-
-static const char* pfnBotProfiles_GetSkin(int index)
-{
-	return BotProfiles_GetSkin((size_t)index);
-}
-
-static const char* pfnBotProfiles_GetPlayerName(int index)
-{
-	return BotProfiles_GetPlayerName((size_t)index);
-}
-
 // engine callbacks
 static ui_enginefuncs_t gEngfuncs = {
 	pfnPIC_Load,
@@ -1494,10 +1474,10 @@ static ui_enginefuncs_t gEngfuncs = {
 	COM_SaveFile,
 	pfnDelete,
 	NET_MasterServersDisabled,
-	pfnBotProfiles_Count,
-	pfnBotProfiles_GetProfileName,
-	pfnBotProfiles_GetSkin,
-	pfnBotProfiles_GetPlayerName,
+	BotProfiles_Count,
+	BotProfiles_GetProfileName,
+	BotProfiles_GetSkin,
+	BotProfiles_GetPlayerName,
 };
 
 static void pfnEnableTextInput(int enable)

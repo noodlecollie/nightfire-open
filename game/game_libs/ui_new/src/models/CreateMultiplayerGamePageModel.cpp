@@ -13,9 +13,13 @@ static constexpr const char* const NAME_HAS_SCORE_LIMIT = "hasScoreLimit";
 static constexpr const char* const NAME_MAPS = "maps";
 static constexpr const char* const NAME_SELECTED_MAP = "selectedMap";
 static constexpr const char* const NAME_NUM_BOTS_AVAILABLE = "numBotsAvailable";
+static constexpr const char* const NAME_ADDED_BOTS = "addedBots";
+static constexpr const char* const NAME_SELECTED_BOT_PROFILE_TO_ADD = "selectedBotProfileToAdd";
 
 static constexpr const char* const PROP_MAP_FILE_NAME = "fileName";
 static constexpr const char* const PROP_MAP_DESCRIPTION = "description";
+static constexpr const char* const PROP_BOT_INDEX = "index";
+static constexpr const char* const PROP_BOT_PLAYER_NAME = "playerName";
 
 static constexpr int TIME_LIMIT_MIN = 1;
 static constexpr int TIME_LIMIT_MAX = 10 * 60;
@@ -86,6 +90,12 @@ void CreateMultiplayerGamePageModel::RefreshMapList()
 	DirtyVariable(NAME_SELECTED_MAP);
 }
 
+void CreateMultiplayerGamePageModel::RefreshBotProfileList()
+{
+	ClearSelectedBotProfile();
+	m_BotProfileModel.RefreshProfiles();
+}
+
 Rml::String CreateMultiplayerGamePageModel::SelectedMap() const
 {
 	return m_SelectedMap;
@@ -100,17 +110,55 @@ void CreateMultiplayerGamePageModel::SetSelectedMap(Rml::String selectedMap)
 	}
 }
 
+size_t CreateMultiplayerGamePageModel::BotProfileCount() const
+{
+	return m_BotProfileModel.Count();
+}
+
+size_t CreateMultiplayerGamePageModel::SelectedBotProfileIndex() const
+{
+	return m_SelectedBotProfileToAdd;
+}
+
+void CreateMultiplayerGamePageModel::SetSelectedBotProfileIndex(size_t index)
+{
+	if ( index == m_SelectedBotProfileToAdd )
+	{
+		return;
+	}
+
+	m_SelectedBotProfileToAdd = index;
+	DirtyVariable(NAME_SELECTED_BOT_PROFILE_TO_ADD);
+}
+
+void CreateMultiplayerGamePageModel::ClearSelectedBotProfile()
+{
+	SetSelectedBotProfileIndex(INVALID_INDEX);
+}
+
+const BotProfileModel::ProfileData* CreateMultiplayerGamePageModel::GetSelectedBotProfile() const
+{
+	return m_BotProfileModel.GetProfile(m_SelectedBotProfileToAdd);
+}
+
 bool CreateMultiplayerGamePageModel::SetUpDataModelBindings(Rml::DataModelConstructor& constructor)
 {
-	Rml::StructHandle<MapEntry> entryType = constructor.RegisterStruct<MapEntry>();
+	Rml::StructHandle<MapEntry> mapEntryType = constructor.RegisterStruct<MapEntry>();
+	Rml::StructHandle<BotEntry> botEntryType = constructor.RegisterStruct<BotEntry>();
 
-	if ( !entryType )
+	if ( !mapEntryType || !botEntryType )
 	{
 		return false;
 	}
 
-	if ( !entryType.RegisterMember(PROP_MAP_FILE_NAME, &MapEntry::fileName) ||
-		 !entryType.RegisterMember(PROP_MAP_DESCRIPTION, &MapEntry::description) )
+	if ( !mapEntryType.RegisterMember(PROP_MAP_FILE_NAME, &MapEntry::fileName) ||
+		 !mapEntryType.RegisterMember(PROP_MAP_DESCRIPTION, &MapEntry::description) )
+	{
+		return false;
+	}
+
+	if ( !botEntryType.RegisterMember(PROP_BOT_INDEX, &BotEntry::index) ||
+		 !botEntryType.RegisterMember(PROP_BOT_PLAYER_NAME, &BotEntry::playerName) )
 	{
 		return false;
 	}
@@ -120,7 +168,13 @@ bool CreateMultiplayerGamePageModel::SetUpDataModelBindings(Rml::DataModelConstr
 		return false;
 	}
 
-	if ( !constructor.Bind(NAME_SELECTED_MAP, &m_SelectedMap) || !constructor.Bind(NAME_GAME_MODE, &m_GameMode) )
+	if ( !constructor.RegisterArray<std::vector<BotEntry>>() || !constructor.Bind(NAME_ADDED_BOTS, &m_AddedBots) )
+	{
+		return false;
+	}
+
+	if ( !constructor.Bind(NAME_SELECTED_MAP, &m_SelectedMap) || !constructor.Bind(NAME_GAME_MODE, &m_GameMode) ||
+		 !constructor.Bind(NAME_SELECTED_BOT_PROFILE_TO_ADD, &m_SelectedBotProfileToAdd) )
 	{
 		return false;
 	}

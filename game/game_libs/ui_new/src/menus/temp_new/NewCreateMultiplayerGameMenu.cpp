@@ -4,6 +4,7 @@
 
 static constexpr const char* const EVENT_CREATE_GAME = "createGame";
 static constexpr const char* const EVENT_SELECT_MAP = "selectMap";
+static constexpr const char* const EVENT_SELECT_BOT_PROFILE_TO_ADD = "selectBotProfileToAdd";
 
 NewCreateMultiplayerGameMenu::NewCreateMultiplayerGameMenu() :
 	MenuPage("new_create_multiplayer_game_menu", "create_multiplayer_game_menu.rml"),
@@ -16,7 +17,12 @@ NewCreateMultiplayerGameMenu::NewCreateMultiplayerGameMenu() :
 		"input[type='text'][validate]",
 		{Rml::EventId::Blur}
 	),
-	m_ShowListener(this, &NewCreateMultiplayerGameMenu::HandleShowEvent, {Rml::EventId::Show})
+	m_ShowHideListener(
+		this,
+		&NewCreateMultiplayerGameMenu::HandleShowHideEvents,
+		{Rml::EventId::Show, Rml::EventId::Hide}
+	),
+	m_SceneResizeListener(this, &NewCreateMultiplayerGameMenu::HandleSceneResizedEvent, {Rml::EventId::Resize})
 {
 }
 
@@ -28,7 +34,12 @@ bool NewCreateMultiplayerGameMenu::OnSetUpDataModelBindings(Rml::DataModelConstr
 	}
 
 	if ( !constructor.BindEventCallback(EVENT_CREATE_GAME, &NewCreateMultiplayerGameMenu::HandleCreateGame, this) ||
-		 !constructor.BindEventCallback(EVENT_SELECT_MAP, &NewCreateMultiplayerGameMenu::HandleSelectMap, this) )
+		 !constructor.BindEventCallback(EVENT_SELECT_MAP, &NewCreateMultiplayerGameMenu::HandleSelectMap, this) ||
+		 !constructor.BindEventCallback(
+			 EVENT_SELECT_BOT_PROFILE_TO_ADD,
+			 &NewCreateMultiplayerGameMenu::HandleSelectBotProfileToAdd,
+			 this
+		 ) )
 	{
 		return false;
 	}
@@ -57,9 +68,34 @@ void NewCreateMultiplayerGameMenu::ProcessInputFieldEvent(Rml::Event& event)
 	m_PageModel.ValidateAndSubmit(dataValueAttr->Get<Rml::String>());
 }
 
-void NewCreateMultiplayerGameMenu::HandleShowEvent(Rml::Event&)
+void NewCreateMultiplayerGameMenu::HandleShowHideEvents(Rml::Event& event)
 {
-	m_PageModel.RefreshMapList();
+	switch ( event.GetId() )
+	{
+		case Rml::EventId::Show:
+		{
+			m_PageModel.RefreshMapList();
+			m_PageModel.RefreshBotProfileList();
+			break;
+		}
+
+		case Rml::EventId::Hide:
+		{
+			m_PageModel.ClearSelectedBotProfile();
+			break;
+		}
+
+		default:
+		{
+			ASSERT(false);
+			break;
+		}
+	}
+}
+
+void NewCreateMultiplayerGameMenu::HandleSceneResizedEvent(Rml::Event&)
+{
+	ReframeBotPlayerModel();
 }
 
 void NewCreateMultiplayerGameMenu::HandleSelectMap(Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args)
@@ -85,4 +121,31 @@ void NewCreateMultiplayerGameMenu::HandleCreateGame(Rml::DataModelHandle, Rml::E
 	m_PageModel.SubmitAll();
 
 	CreateMultiplayerGame(mapName);
+}
+
+void NewCreateMultiplayerGameMenu::HandleSelectBotProfileToAdd(
+	Rml::DataModelHandle,
+	Rml::Event&,
+	const Rml::VariantList& args
+)
+{
+	if ( args.empty() )
+	{
+		return;
+	}
+
+	m_PageModel.SetSelectedBotProfileIndex(args[0].Get<size_t>(CreateMultiplayerGamePageModel::INVALID_INDEX));
+
+	const BotProfileModel::ProfileData* profile = m_PageModel.GetSelectedBotProfile();
+	m_SceneComponent.SetModelPath(0, profile ? profile->skin : "");
+
+	m_SceneComponent.ResetCamera();
+	ReframeBotPlayerModel();
+}
+
+// Re-frame the player model in the view, based on the height of a player.
+// This has a little extra spave applied on top of the standard 72 units.
+void NewCreateMultiplayerGameMenu::ReframeBotPlayerModel()
+{
+	m_SceneComponent.SetCameraFOVBasedOnHeight(90.0f);
 }

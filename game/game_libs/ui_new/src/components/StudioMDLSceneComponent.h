@@ -14,6 +14,20 @@ class StudioMDLSceneComponent : public BaseComponent
 public:
 	explicit StudioMDLSceneComponent(BaseMenu* parentMenu, Rml::String id);
 
+	void SetModelPath(size_t modelIndex, const Rml::String& path);
+
+	// Given a specific height, sets the camera FOV to frame this height
+	// exactly. This basically computes a view cone where the horizontal
+	// axis is the camera's distance from its view origin, and the height
+	// of the cone is this provided height.
+	// Note that this is done on the next render call, once the dimensions
+	// of the view are properly calculated.
+	void SetCameraFOVBasedOnHeight(float height);
+
+	void ResetCamera();
+
+	StudioMDLSceneElement* GetSceneElement() const;
+
 protected:
 	bool ComponentLoadFromDocument(Rml::ElementDocument* document) override;
 	void ComponentUnload() override;
@@ -57,8 +71,8 @@ private:
 	struct DataModel
 	{
 		std::vector<SceneModel> models;
-		std::vector<SceneCamera> cameras;
-		size_t activeCamera = 0;
+		SceneCamera camera;
+		SceneCamera defaultCamera;
 		float orbitSensitivity = 1.0f;
 		CameraOrbitMode orbitMode = CameraOrbitMode::None;
 	};
@@ -69,10 +83,11 @@ private:
 	void Render();
 	ref_viewpass_t CreateCameraParams(const Rml::Rectanglei& viewport, const SceneCamera& camera) const;
 	void CalcYFov(ref_viewpass_t& def) const;
-	SceneCamera* GetActiveCamera();
+	void CalcVerticalFovBasedOnHeight(float height);
 
 	StudioMDLSceneElement* m_Scene = nullptr;
 	DataModel m_Model {};
 	EventListenerObject m_ViewEventListener;
 	Rml::Vector2i m_LastDragLoc;
+	float m_HeightForVerticalFov = 0.0f;
 };

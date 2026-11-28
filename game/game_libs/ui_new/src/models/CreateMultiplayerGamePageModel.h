@@ -12,15 +12,24 @@ class BaseMenu;
 class CreateMultiplayerGamePageModel : private BaseMenuObserver
 {
 public:
+	static constexpr size_t INVALID_INDEX = std::numeric_limits<size_t>::max();
+
 	CreateMultiplayerGamePageModel(BaseMenu* parentMenu);
 
 	void ValidateAndSubmit(const Rml::String& variableName);
 	void SubmitAll();
 
 	void RefreshMapList();
+	void RefreshBotProfileList();
 
 	Rml::String SelectedMap() const;
 	void SetSelectedMap(Rml::String selectedMap);
+
+	size_t BotProfileCount() const;
+	size_t SelectedBotProfileIndex() const;
+	void SetSelectedBotProfileIndex(size_t index);
+	void ClearSelectedBotProfile();
+	const BotProfileModel::ProfileData* GetSelectedBotProfile() const;
 
 protected:
 	bool SetUpDataModelBindings(Rml::DataModelConstructor& constructor) override;
@@ -77,6 +86,12 @@ private:
 		}
 	};
 
+	struct BotEntry
+	{
+		size_t index = 0;
+		Rml::String playerName;
+	};
+
 	static constexpr const char* const GAME_MODE_DEATHMATCH = "dm";
 
 	CvarModel m_CvarModel;
@@ -89,4 +104,6 @@ private:
 
 	std::vector<MapEntry> m_Maps;
 	Rml::String m_SelectedMap;
+	std::vector<BotEntry> m_AddedBots;
+	size_t m_SelectedBotProfileToAdd = INVALID_INDEX;
 };

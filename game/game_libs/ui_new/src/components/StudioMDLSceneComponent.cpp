@@ -10,21 +10,33 @@
 #include "UIDebug.h"
 
 static constexpr const char* const NAME_MODELS = "models";
-static constexpr const char* const NAME_CAMERAS = "cameras";
-static constexpr const char* const NAME_ACTIVE_CAMERA = "activeCamera";
+static constexpr const char* const NAME_CAMERA = "camera";
 static constexpr const char* const NAME_ORBIT_MODE = "orbitMode";
 static constexpr const char* const NAME_ORBIT_SENSITIVITY = "orbitSensitivity";
-static constexpr const char* const SUBNAME_X = "x";
-static constexpr const char* const SUBNAME_Y = "y";
-static constexpr const char* const SUBNAME_Z = "z";
-static constexpr const char* const SUBNAME_PITCH = "pitch";
-static constexpr const char* const SUBNAME_YAW = "yaw";
-static constexpr const char* const SUBNAME_ROLL = "roll";
-static constexpr const char* const SUBNAME_POSITION = "position";
-static constexpr const char* const SUBNAME_ANGLES = "angles";
-static constexpr const char* const SUBNAME_PATH = "path";
-static constexpr const char* const SUBNAME_DISTANCE = "distance";
-static constexpr const char* const SUBNAME_FOV = "fov";
+
+static constexpr const char* const PROP_X = "x";
+static constexpr const char* const PROP_Y = "y";
+static constexpr const char* const PROP_Z = "z";
+static constexpr const char* const PROP_PITCH = "pitch";
+static constexpr const char* const PROP_YAW = "yaw";
+static constexpr const char* const PROP_ROLL = "roll";
+static constexpr const char* const PROP_POSITION = "position";
+static constexpr const char* const PROP_ANGLES = "angles";
+static constexpr const char* const PROP_PATH = "path";
+static constexpr const char* const PROP_DISTANCE = "distance";
+static constexpr const char* const PROP_FOV = "fov";
+
+static float CalcPerpendicularFov(float fov, float dimInParallelAxis, float dimInPerpendicularAxis)
+{
+	if ( dimInParallelAxis == 0.0f || dimInPerpendicularAxis == 0.0f || fov <= 0.0f )
+	{
+		return 0.0f;
+	}
+
+	float x = dimInParallelAxis / tanf(DEG2RADF(fov) * 0.5f);
+	float halfFov = atanf(dimInPerpendicularAxis / x);
+	return RAD2DEGF(halfFov) * 2;
+}
 
 StudioMDLSceneComponent::SceneModel::SceneModel()
 {
@@ -53,6 +65,33 @@ StudioMDLSceneComponent::StudioMDLSceneComponent(BaseMenu* parentMenu, Rml::Stri
 	BaseComponent(parentMenu, std::move(id)),
 	m_ViewEventListener(this, &StudioMDLSceneComponent::HandleViewEvent)
 {
+}
+
+void StudioMDLSceneComponent::SetModelPath(size_t elementIndex, const Rml::String& path)
+{
+	if ( elementIndex >= m_Model.models.size() )
+	{
+		return;
+	}
+
+	m_Model.models[elementIndex].path = path;
+}
+
+void StudioMDLSceneComponent::SetCameraFOVBasedOnHeight(float height)
+{
+	m_HeightForVerticalFov = height;
+}
+
+void StudioMDLSceneComponent::ResetCamera()
+{
+	m_Model.camera = m_Model.defaultCamera;
+	DirtyVariable(NAME_CAMERA);
+}
+
+StudioMDLSceneElement* StudioMDLSceneComponent::GetSceneElement() const
+{
+	ASSERT(m_Scene);
+	return m_Scene;
 }
 
 bool StudioMDLSceneComponent::ComponentLoadFromDocument(Rml::ElementDocument*)
@@ -95,8 +134,8 @@ bool StudioMDLSceneComponent::SetUpDataModelBindings(Rml::DataModelConstructor& 
 	const bool positionRegistered = helper.RegisterStructIdempotent<Position>(
 		[](Rml::StructHandle<Position>& handle)
 		{
-			return handle.RegisterMember(SUBNAME_X, &Position::x) && handle.RegisterMember(SUBNAME_Y, &Position::y) &&
-				handle.RegisterMember(SUBNAME_Z, &Position::z);
+			return handle.RegisterMember(PROP_X, &Position::x) && handle.RegisterMember(PROP_Y, &Position::y) &&
+				handle.RegisterMember(PROP_Z, &Position::z);
 		}
 	);
 
@@ -108,8 +147,8 @@ bool StudioMDLSceneComponent::SetUpDataModelBindings(Rml::DataModelConstructor& 
 	const bool anglesRegistered = helper.RegisterStructIdempotent<Angles>(
 		[](Rml::StructHandle<Angles>& handle)
 		{
-			return handle.RegisterMember(SUBNAME_PITCH, &Angles::pitch) &&
-				handle.RegisterMember(SUBNAME_YAW, &Angles::yaw) && handle.RegisterMember(SUBNAME_ROLL, &Angles::roll);
+			return handle.RegisterMember(PROP_PITCH, &Angles::pitch) && handle.RegisterMember(PROP_YAW, &Angles::yaw) &&
+				handle.RegisterMember(PROP_ROLL, &Angles::roll);
 		}
 	);
 
@@ -121,9 +160,9 @@ bool StudioMDLSceneComponent::SetUpDataModelBindings(Rml::DataModelConstructor& 
 	const bool modelRegistered = helper.RegisterStructIdempotent<SceneModel>(
 		[](Rml::StructHandle<SceneModel>& handle)
 		{
-			return handle.RegisterMember(SUBNAME_POSITION, &SceneModel::position) &&
-				handle.RegisterMember(SUBNAME_ANGLES, &SceneModel::angles) &&
-				handle.RegisterMember(SUBNAME_PATH, &SceneModel::path);
+			return handle.RegisterMember(PROP_POSITION, &SceneModel::position) &&
+				handle.RegisterMember(PROP_ANGLES, &SceneModel::angles) &&
+				handle.RegisterMember(PROP_PATH, &SceneModel::path);
 		}
 	);
 
@@ -135,10 +174,10 @@ bool StudioMDLSceneComponent::SetUpDataModelBindings(Rml::DataModelConstructor& 
 	const bool cameraRegistered = helper.RegisterStructIdempotent<SceneCamera>(
 		[](Rml::StructHandle<SceneCamera>& handle)
 		{
-			return handle.RegisterMember(SUBNAME_POSITION, &SceneCamera::position) &&
-				handle.RegisterMember(SUBNAME_ANGLES, &SceneCamera::angles) &&
-				handle.RegisterMember(SUBNAME_DISTANCE, &SceneCamera::distance) &&
-				handle.RegisterMember(SUBNAME_FOV, &SceneCamera::fov);
+			return handle.RegisterMember(PROP_POSITION, &SceneCamera::position) &&
+				handle.RegisterMember(PROP_ANGLES, &SceneCamera::angles) &&
+				handle.RegisterMember(PROP_DISTANCE, &SceneCamera::distance) &&
+				handle.RegisterMember(PROP_FOV, &SceneCamera::fov);
 		}
 	);
 
@@ -153,8 +192,7 @@ bool StudioMDLSceneComponent::SetUpDataModelBindings(Rml::DataModelConstructor& 
 		return false;
 	}
 
-	if ( !constructor.Bind(NAME_MODELS, &m_Model.models) || !constructor.Bind(NAME_CAMERAS, &m_Model.cameras) ||
-		 !constructor.Bind(NAME_ACTIVE_CAMERA, &m_Model.activeCamera) ||
+	if ( !constructor.Bind(NAME_MODELS, &m_Model.models) || !constructor.Bind(NAME_CAMERA, &m_Model.camera) ||
 		 !constructor.Bind(NAME_ORBIT_SENSITIVITY, &m_Model.orbitSensitivity) )
 	{
 		return false;
@@ -235,12 +273,7 @@ void StudioMDLSceneComponent::HandleOrbitMouseDrag(const Rml::Vector2i& delta)
 		return;
 	}
 
-	SceneCamera* camera = GetActiveCamera();
-
-	if ( !camera )
-	{
-		return;
-	}
+	SceneCamera& camera = m_Model.camera;
 
 	float sensitivity =
 		m_Model.orbitSensitivity * RmlUiBackend::StaticInstance().GetRmlContext()->GetDensityIndependentPixelRatio();
@@ -250,23 +283,23 @@ void StudioMDLSceneComponent::HandleOrbitMouseDrag(const Rml::Vector2i& delta)
 		static_cast<float>(delta.y) * sensitivity
 	);
 
-	camera->angles.yaw = fmodf(camera->angles.yaw + orbitDelta.x, 360.0f);
+	camera.angles.yaw = fmodf(camera.angles.yaw + orbitDelta.x, 360.0f);
 
 	if ( m_Model.orbitMode == CameraOrbitMode::DragPitchYaw )
 	{
-		camera->angles.pitch += orbitDelta.y;
+		camera.angles.pitch += orbitDelta.y;
 
-		if ( camera->angles.pitch < -89.0f )
+		if ( camera.angles.pitch < -89.0f )
 		{
-			camera->angles.pitch = -89.0f;
+			camera.angles.pitch = -89.0f;
 		}
-		else if ( camera->angles.pitch > 89.0f )
+		else if ( camera.angles.pitch > 89.0f )
 		{
-			camera->angles.pitch = 89.0f;
+			camera.angles.pitch = 89.0f;
 		}
 	}
 
-	DirtyVariable(NAME_CAMERAS);
+	DirtyVariable(NAME_CAMERA);
 }
 
 void StudioMDLSceneComponent::CreateDataEntries()
@@ -285,7 +318,6 @@ void StudioMDLSceneComponent::CreateDataEntries()
 	);
 
 	m_Model.models.reserve(inModels.size());
-	m_Model.cameras.reserve(inCameras.size());
 
 	for ( StudioMDLSceneElement::SceneModel& inModel : inModels )
 	{
@@ -302,24 +334,35 @@ void StudioMDLSceneComponent::CreateDataEntries()
 		m_Model.models.push_back(std::move(model));
 	}
 
-	for ( StudioMDLSceneElement::SceneCamera& inCamera : inCameras )
+	if ( inCameras.size() > 1 )
 	{
-		SceneCamera camera {};
-
-		camera.position.x = inCamera.position.x;
-		camera.position.y = inCamera.position.y;
-		camera.position.z = inCamera.position.z;
-		camera.angles.pitch = inCamera.angles.x;
-		camera.angles.yaw = inCamera.angles.y;
-		camera.angles.roll = inCamera.angles.z;
-		camera.distance = inCamera.distance;
-		camera.fov = inCamera.fov;
-
-		m_Model.cameras.push_back(std::move(camera));
+		Rml::Log::Message(
+			Rml::Log::Type::LT_WARNING,
+			"StudioMDLSceneComponent: Found %zu camera elements. Only the first will be used."
+		);
 	}
 
+	if ( !inCameras.empty() )
+	{
+		const StudioMDLSceneElement::SceneCamera& inCamera = inCameras.front();
+		m_Model.defaultCamera.position.x = inCamera.position.x;
+		m_Model.defaultCamera.position.y = inCamera.position.y;
+		m_Model.defaultCamera.position.z = inCamera.position.z;
+		m_Model.defaultCamera.angles.pitch = inCamera.angles.x;
+		m_Model.defaultCamera.angles.yaw = inCamera.angles.y;
+		m_Model.defaultCamera.angles.roll = inCamera.angles.z;
+		m_Model.defaultCamera.distance = inCamera.distance;
+		m_Model.defaultCamera.fov = inCamera.fov;
+	}
+	else
+	{
+		m_Model.defaultCamera = SceneCamera {};
+	}
+
+	m_Model.camera = m_Model.defaultCamera;
+
 	DirtyVariable(NAME_MODELS);
-	DirtyVariable(NAME_CAMERAS);
+	DirtyVariable(NAME_CAMERA);
 
 	m_Model.orbitSensitivity = m_Scene->GetOrbitSensitivity();
 	DirtyVariable(NAME_ORBIT_SENSITIVITY);
@@ -329,7 +372,7 @@ void StudioMDLSceneComponent::CreateDataEntries()
 }
 void StudioMDLSceneComponent::Render()
 {
-	if ( !m_Scene || m_Model.models.empty() || m_Model.cameras.empty() )
+	if ( !m_Scene || m_Model.models.empty() )
 	{
 		return;
 	}
@@ -344,7 +387,13 @@ void StudioMDLSceneComponent::Render()
 	const Rml::Rectanglei viewport =
 		Rml::Rectanglei::FromPositionSize(topLeft, Rml::Vector2i(static_cast<int>(size.x), static_cast<int>(size.y)));
 
-	ref_viewpass_t camera = CreateCameraParams(viewport, *GetActiveCamera());
+	if ( m_HeightForVerticalFov != 0.0f )
+	{
+		CalcVerticalFovBasedOnHeight(m_HeightForVerticalFov);
+		m_HeightForVerticalFov = 0.0f;
+	}
+
+	ref_viewpass_t camera = CreateCameraParams(viewport, m_Model.camera);
 
 	gUiGlFuncs.renderer.setRendererMode(UI_GL_RENDERER_MODE_GAME);
 	gEngfuncs.pfnClearScene();
@@ -405,24 +454,30 @@ void StudioMDLSceneComponent::CalcYFov(ref_viewpass_t& def) const
 		return;
 	}
 
-	float x = def.viewport[2] / tanf(DEG2RADF(def.fov_x) * 0.5f);
-	float half_fov_y = atanf(def.viewport[3] / x);
-	def.fov_y = RAD2DEGF(half_fov_y) * 2;
+	def.fov_y =
+		CalcPerpendicularFov(def.fov_x, static_cast<float>(def.viewport[2]), static_cast<float>(def.viewport[3]));
 }
 
-StudioMDLSceneComponent::SceneCamera* StudioMDLSceneComponent::GetActiveCamera()
+void StudioMDLSceneComponent::CalcVerticalFovBasedOnHeight(float height)
 {
-	if ( m_Model.cameras.empty() )
+	SceneCamera& camera = m_Model.camera;
+
+	if ( camera.distance == 0.0f )
 	{
-		return nullptr;
+		return;
 	}
 
-	size_t cameraIndex = m_Model.activeCamera;
+	// Consider a triangle with a horizontal side that's the length
+	// of the camera's distance from its origin, and the vertical
+	// side is half of the input height. The angle of this triangle's
+	// hypotenuse against the floor plane is half of the required
+	// vertical FOV. This means:
+	//   tan(0.5 * v_fov) = (0.5 * height) / cam_dist
+	// So:
+	//   0.5 * v_fov = tan^-1((0.5 * height) / cam_dist)
 
-	if ( cameraIndex >= m_Model.cameras.size() )
-	{
-		cameraIndex = m_Model.cameras.size() - 1;
-	}
-
-	return &m_Model.cameras[cameraIndex];
+	const float oppositeOverAdjacent = (0.5f * fabsf(height)) / camera.distance;
+	const float verticalFOV = RAD2DEGF(2.0f * atanf(oppositeOverAdjacent));
+	const Rml::Vector2f size = m_Scene->GetBox().GetSize();
+	camera.fov = CalcPerpendicularFov(verticalFOV, size.y, size.x);
 }

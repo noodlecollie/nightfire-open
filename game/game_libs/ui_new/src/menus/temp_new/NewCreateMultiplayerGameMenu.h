@@ -16,13 +16,17 @@ protected:
 
 private:
 	void ProcessInputFieldEvent(Rml::Event& event);
-	void HandleShowEvent(Rml::Event& event);
+	void HandleShowHideEvents(Rml::Event& event);
+	void HandleSceneResizedEvent(Rml::Event& event);
 	void HandleSelectMap(Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args);
 	void HandleCreateGame(Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&);
+	void HandleSelectBotProfileToAdd(Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args);
+	void ReframeBotPlayerModel();
 
 	TooltipComponent m_TooltipComponent;
 	StudioMDLSceneComponent m_SceneComponent;
 	CreateMultiplayerGamePageModel m_PageModel;
 	MenuEventListenerObject m_InputFieldEventListener;
-	MenuEventListenerObject m_ShowListener;
+	MenuEventListenerObject m_ShowHideListener;
+	MenuEventListenerObject m_SceneResizeListener;
 };
