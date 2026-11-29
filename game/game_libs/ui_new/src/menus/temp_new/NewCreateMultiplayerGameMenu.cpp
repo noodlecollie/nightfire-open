@@ -5,6 +5,8 @@
 static constexpr const char* const EVENT_CREATE_GAME = "createGame";
 static constexpr const char* const EVENT_SELECT_MAP = "selectMap";
 static constexpr const char* const EVENT_SELECT_BOT_PROFILE_TO_ADD = "selectBotProfileToAdd";
+static constexpr const char* const EVENT_ADD_BOT_PROFILE = "addBotProfile";
+static constexpr const char* const EVENT_REMOVE_BOT_PROFILE = "removeBotProfile";
 
 NewCreateMultiplayerGameMenu::NewCreateMultiplayerGameMenu() :
 	MenuPage("new_create_multiplayer_game_menu", "create_multiplayer_game_menu.rml"),
@@ -33,13 +35,20 @@ bool NewCreateMultiplayerGameMenu::OnSetUpDataModelBindings(Rml::DataModelConstr
 		return false;
 	}
 
-	if ( !constructor.BindEventCallback(EVENT_CREATE_GAME, &NewCreateMultiplayerGameMenu::HandleCreateGame, this) ||
-		 !constructor.BindEventCallback(EVENT_SELECT_MAP, &NewCreateMultiplayerGameMenu::HandleSelectMap, this) ||
-		 !constructor.BindEventCallback(
-			 EVENT_SELECT_BOT_PROFILE_TO_ADD,
-			 &NewCreateMultiplayerGameMenu::HandleSelectBotProfileToAdd,
-			 this
-		 ) )
+	const bool eventsBound =
+		constructor.BindEventCallback(EVENT_CREATE_GAME, &NewCreateMultiplayerGameMenu::HandleCreateGame, this) &&
+		constructor.BindEventCallback(EVENT_SELECT_MAP, &NewCreateMultiplayerGameMenu::HandleSelectMap, this) &&
+		constructor.BindEventCallback(
+			EVENT_SELECT_BOT_PROFILE_TO_ADD,
+			&NewCreateMultiplayerGameMenu::HandleSelectBotProfileToAdd,
+			this
+		) &&
+		constructor
+			.BindEventCallback(EVENT_ADD_BOT_PROFILE, &NewCreateMultiplayerGameMenu::HandleAddBotProfile, this) &&
+		constructor
+			.BindEventCallback(EVENT_REMOVE_BOT_PROFILE, &NewCreateMultiplayerGameMenu::HandleRemoveBotProfile, this);
+
+	if ( !eventsBound )
 	{
 		return false;
 	}
@@ -134,7 +143,38 @@ void NewCreateMultiplayerGameMenu::HandleSelectBotProfileToAdd(
 		return;
 	}
 
-	m_PageModel.SetSelectedBotProfileIndex(args[0].Get<size_t>(CreateMultiplayerGamePageModel::INVALID_INDEX));
+	const size_t index = args[0].Get<size_t>(CreateMultiplayerGamePageModel::INVALID_INDEX);
+	SelectBotProfile(index);
+}
+
+void NewCreateMultiplayerGameMenu::HandleAddBotProfile(Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args)
+{
+	if ( args.empty() )
+	{
+		return;
+	}
+
+	const size_t index = args[0].Get<size_t>(CreateMultiplayerGamePageModel::INVALID_INDEX);
+	SelectBotProfile(index);
+
+	if ( index != CreateMultiplayerGamePageModel::INVALID_INDEX && !m_PageModel.AddSelectedBotProfileToGame() )
+	{
+		Rml::Log::Message(Rml::Log::Type::LT_WARNING, "Failed to add bot profile %zu to in-game list", index);
+	}
+}
+
+void NewCreateMultiplayerGameMenu::HandleRemoveBotProfile(
+	Rml::DataModelHandle,
+	Rml::Event&,
+	const Rml::VariantList& /* args */
+)
+{
+	// TODO: Need a selected index for the right hand list before we can do anything here.
+}
+
+void NewCreateMultiplayerGameMenu::SelectBotProfile(size_t index)
+{
+	m_PageModel.SetSelectedBotProfileIndex(index);
 
 	const BotProfileModel::ProfileData* profile = m_PageModel.GetSelectedBotProfile();
 	m_SceneComponent.SetModelPath(0, profile ? profile->skin : "");

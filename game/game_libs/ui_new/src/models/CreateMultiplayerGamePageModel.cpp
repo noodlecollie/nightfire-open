@@ -15,10 +15,12 @@ static constexpr const char* const NAME_SELECTED_MAP = "selectedMap";
 static constexpr const char* const NAME_NUM_BOTS_AVAILABLE = "numBotsAvailable";
 static constexpr const char* const NAME_ADDED_BOTS = "addedBots";
 static constexpr const char* const NAME_SELECTED_BOT_PROFILE_TO_ADD = "selectedBotProfileToAdd";
+static constexpr const char* const NAME_MAX_ALLOWED_BOTS = "maxAllowedBots";
 
 static constexpr const char* const PROP_MAP_FILE_NAME = "fileName";
 static constexpr const char* const PROP_MAP_DESCRIPTION = "description";
 static constexpr const char* const PROP_BOT_INDEX = "index";
+static constexpr const char* const PROP_BOT_PROFILE_INDEX = "profileIndex";
 static constexpr const char* const PROP_BOT_PLAYER_NAME = "playerName";
 
 static constexpr int TIME_LIMIT_MIN = 1;
@@ -141,6 +143,28 @@ const BotProfileModel::ProfileData* CreateMultiplayerGamePageModel::GetSelectedB
 	return m_BotProfileModel.GetProfile(m_SelectedBotProfileToAdd);
 }
 
+bool CreateMultiplayerGamePageModel::AddSelectedBotProfileToGame()
+{
+	if ( m_SelectedBotProfileToAdd >= m_BotProfileModel.Count() || m_AddedBots.size() >= GetMaxAllowedBotsInGame() )
+	{
+		return false;
+	}
+
+	const BotProfileModel::ProfileData* profile = GetSelectedBotProfile();
+
+	Rml::String strippedName = Rml::StringUtilities::StripWhitespace(profile->playerName);
+	Rml::String playerName = UniqueBotPlayerName(strippedName);
+
+	if ( playerName.empty() )
+	{
+		return false;
+	}
+
+	m_AddedBots.push_back(BotEntry {m_AddedBots.size(), profile->index, std::move(playerName)});
+	DirtyVariable(NAME_ADDED_BOTS);
+	return true;
+}
+
 bool CreateMultiplayerGamePageModel::SetUpDataModelBindings(Rml::DataModelConstructor& constructor)
 {
 	Rml::StructHandle<MapEntry> mapEntryType = constructor.RegisterStruct<MapEntry>();
@@ -158,6 +182,7 @@ bool CreateMultiplayerGamePageModel::SetUpDataModelBindings(Rml::DataModelConstr
 	}
 
 	if ( !botEntryType.RegisterMember(PROP_BOT_INDEX, &BotEntry::index) ||
+		 !botEntryType.RegisterMember(PROP_BOT_PROFILE_INDEX, &BotEntry::profileIndex) ||
 		 !botEntryType.RegisterMember(PROP_BOT_PLAYER_NAME, &BotEntry::playerName) )
 	{
 		return false;
@@ -174,7 +199,14 @@ bool CreateMultiplayerGamePageModel::SetUpDataModelBindings(Rml::DataModelConstr
 	}
 
 	if ( !constructor.Bind(NAME_SELECTED_MAP, &m_SelectedMap) || !constructor.Bind(NAME_GAME_MODE, &m_GameMode) ||
-		 !constructor.Bind(NAME_SELECTED_BOT_PROFILE_TO_ADD, &m_SelectedBotProfileToAdd) )
+		 !constructor.Bind(NAME_SELECTED_BOT_PROFILE_TO_ADD, &m_SelectedBotProfileToAdd) ||
+		 !constructor.BindFunc(
+			 NAME_MAX_ALLOWED_BOTS,
+			 [this](Rml::Variant& outVar)
+			 {
+				 outVar = GetMaxAllowedBotsInGame();
+			 }
+		 ) )
 	{
 		return false;
 	}
@@ -195,6 +227,56 @@ bool CreateMultiplayerGamePageModel::SetUpDataModelBindings(Rml::DataModelConstr
 	}
 
 	return true;
+}
+
+Rml::String CreateMultiplayerGamePageModel::UniqueBotPlayerName(const Rml::String& origName) const
+{
+	if ( origName.empty() )
+	{
+		return Rml::String();
+	}
+
+	const size_t maxAllowedBots = GetMaxAllowedBotsInGame();
+
+	for ( size_t iteration = 0; iteration < maxAllowedBots; ++iteration )
+	{
+		Rml::String candidateName = origName;
+
+		if ( iteration > 0 )
+		{
+			const Rml::String numberString = Rml::CreateString("(%zu)", iteration);
+			const size_t maxRemainderNameLength = MAX_BOT_NAME_LENGTH - numberString.length();
+
+			if ( maxRemainderNameLength < candidateName.length() )
+			{
+				candidateName = candidateName.substr(maxRemainderNameLength);
+			}
+
+			candidateName += numberString;
+		}
+
+		const auto it = std::find_if(
+			m_AddedBots.begin(),
+			m_AddedBots.end(),
+			[&candidateName](const BotEntry& entry) -> bool
+			{
+				return entry.playerName == candidateName;
+			}
+		);
+
+		if ( it == m_AddedBots.end() )
+		{
+			return candidateName;
+		}
+	}
+
+	return Rml::String();
+}
+
+size_t CreateMultiplayerGamePageModel::GetMaxAllowedBotsInGame() const
+{
+	const int maxPlayers = m_MaxPlayers.GetBufferedValue();
+	return maxPlayers > 0 ? static_cast<size_t>(maxPlayers - 1) : 0;
 }
 
 CreateMultiplayerGamePageModel::ValidatorProxy::ValidatorProxy(
@@ -321,6 +403,11 @@ void CreateMultiplayerGamePageModel::ValidatorProxy::ValidateAndSubmit()
 const Rml::String& CreateMultiplayerGamePageModel::ValidatorProxy::VariableName() const
 {
 	return m_BufferedValueName;
+}
+
+int CreateMultiplayerGamePageModel::ValidatorProxy::GetBufferedValue() const
+{
+	return m_BufferedValue;
 }
 
 int CreateMultiplayerGamePageModel::ValidatorProxy::Clamp(int value) const

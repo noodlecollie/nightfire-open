@@ -21,6 +21,9 @@ private:
 	void HandleSelectMap(Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args);
 	void HandleCreateGame(Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&);
 	void HandleSelectBotProfileToAdd(Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args);
+	void HandleAddBotProfile(Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args);
+	void HandleRemoveBotProfile(Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args);
+	void SelectBotProfile(size_t index);
 	void ReframeBotPlayerModel();
 
 	TooltipComponent m_TooltipComponent;

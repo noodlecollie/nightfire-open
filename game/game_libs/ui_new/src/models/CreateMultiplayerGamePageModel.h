@@ -31,6 +31,8 @@ public:
 	void ClearSelectedBotProfile();
 	const BotProfileModel::ProfileData* GetSelectedBotProfile() const;
 
+	bool AddSelectedBotProfileToGame();
+
 protected:
 	bool SetUpDataModelBindings(Rml::DataModelConstructor& constructor) override;
 
@@ -55,6 +57,7 @@ private:
 		void ValidateAndSubmit();
 
 		const Rml::String& VariableName() const;
+		int GetBufferedValue() const;
 
 	private:
 		int Clamp(int value) const;
@@ -89,10 +92,15 @@ private:
 	struct BotEntry
 	{
 		size_t index = 0;
+		size_t profileIndex = 0;
 		Rml::String playerName;
 	};
 
 	static constexpr const char* const GAME_MODE_DEATHMATCH = "dm";
+	static constexpr size_t MAX_BOT_NAME_LENGTH = 32;
+
+	Rml::String UniqueBotPlayerName(const Rml::String& origName) const;
+	size_t GetMaxAllowedBotsInGame() const;
 
 	CvarModel m_CvarModel;
 	BotProfileModel m_BotProfileModel;
